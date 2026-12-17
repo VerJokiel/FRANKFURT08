@@ -1,0 +1,29 @@
+# Temporary: one-off download of a 5-year daily history for analysis. Lives only on branch gbf-data-tmp.
+name: gbf-data-tmp
+on:
+  push:
+    branches: [gbf-data-tmp]
+    paths: ['.github/workflows/gbf-data-tmp.yml']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install yfinance pandas
+      - run: |
+          python - <<'PY'
+          import yfinance as yf
+          d = yf.download("GBF.DE", period="6y", interval="1d", auto_adjust=False, progress=False)
+          d.columns = [c[0] if isinstance(c, tuple) else c for c in d.columns]
+          assert len(d) > 1000, len(d)
+          d.index.name = "Date"
+          d.round(6).to_csv("gbf_daily.csv")
+          print(d.tail())
+          PY
+      - run: |
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add gbf_daily.csv && git commit -m "GBF.DE daily history (temporary)" && git push
